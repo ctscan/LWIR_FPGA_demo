@@ -1,0 +1,26 @@
+# Generated test vectors & simulation outputs (auto-created by scripts/run_demo_verify.py)
+vectors/
+sim_out/
+
+# Simulator build directories & waveform dumps
+obj_dir/
+csrc/
+INCA_libs/
+simv*
+*.fst
+*.vcd
+*.fsdb
+*.log
+*.key
+novas.rc
+novas.conf
+verdiLog/
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# OS / Editor files
+.DS_Store
+*.swp
+*~
