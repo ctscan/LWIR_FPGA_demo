@@ -315,7 +315,7 @@ module lwir_fpga_core_lib (
     logic [31:0]  stat_mig_burst_cnt_tmp__V;
     // Hash value to make sure this file and the corresponding
     // library agree
-    localparam int protectlib_hash__V = 32'd3342069726;
+    localparam int protectlib_hash__V = 32'd3745383650;
 
     initial begin
         lwir_fpga_core_lib_protectlib_check_hash(protectlib_hash__V);

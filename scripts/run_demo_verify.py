@@ -348,6 +348,44 @@ def _prepend_ld_library_path(base_env: dict[str, str] | None, lib_dir: Path) -> 
     return env
 
 
+def _so_needs_libstdcxx(so_path: Path) -> bool:
+    """Return True if the DPI .so dynamically depends on libstdc++.so.6."""
+    readelf = shutil.which("readelf")
+    if not readelf or not so_path.is_file():
+        return False
+    try:
+        res = subprocess.run([readelf, "-d", str(so_path)], capture_output=True, text=True, check=False)
+        return "Shared library: [libstdc++.so.6]" in res.stdout
+    except OSError:
+        return False
+
+
+def _find_host_libstdcxx() -> str | None:
+    """Locate the host system's modern libstdc++.so.6 (backward-compatible with legacy EDA tools)."""
+    gxx = shutil.which("g++")
+    if gxx:
+        try:
+            res = subprocess.run(
+                [gxx, "-print-file-name=libstdc++.so.6"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            cand = Path(res.stdout.strip())
+            if cand.is_file():
+                return str(cand.resolve())
+        except OSError:
+            pass
+    for p in (
+        Path("/usr/lib/x86_64-linux-gnu/libstdc++.so.6"),
+        Path("/usr/lib64/libstdc++.so.6"),
+        Path("/lib64/libstdc++.so.6"),
+    ):
+        if p.is_file():
+            return str(p.resolve())
+    return None
+
+
 def build_compile_cmd(
     sim: str,
     build_root: Path,
@@ -436,6 +474,12 @@ def build_compile_cmd(
         wave_flags = ["+access+r", "+define+DUMP_WAVE"] if dump_wave else []
         nc_exec, nc_env = resolve_ncverilog_exec()
         nc_env = _prepend_ld_library_path(nc_env, abs_lib_dir)
+        if _so_needs_libstdcxx(DEMO_ROOT / CORE_LIB_SO):
+            host_stdcxx = _find_host_libstdcxx()
+            if host_stdcxx:
+                prev_preload = nc_env.get("LD_PRELOAD", "")
+                if host_stdcxx not in prev_preload.split(":"):
+                    nc_env["LD_PRELOAD"] = f"{host_stdcxx}:{prev_preload}" if prev_preload else host_stdcxx
         compile_cmd = (
             nc_exec
             + [
