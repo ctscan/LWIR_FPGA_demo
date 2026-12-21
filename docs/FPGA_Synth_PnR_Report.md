@@ -8,6 +8,7 @@ This document summarizes the measured post-synthesis and post-route (Place & Rou
 > - **Top Module**: `lwir_fpga_top` (22 core RTL files in `lwir_fpga_core` + `mig_7series_0` DDR3-800 4:1 IP + `MMCME2_ADV` + `IOBUF` + `ODDR` + `STARTUPE2`)
 > - **Build Flow**: Non-Project Full Implementation (`synth_design → opt_design → place_design → phys_opt_design → route_design → write_bitstream / write_cfgmem`)
 > - **Timing Closure Gate**: **PASS — All user-specified timing constraints are met (WNS = `+0.656 ns`, WHS = `+0.045 ns`, 0 Failing Endpoints)**
+> - **Max Operating Frequency ($F_{\max}$, Post-Route)**: **`107.02 MHz`** on primary system/UI clock `clk_pll_i` (`100 MHz` target, `+7.0%` headroom); **`53.44 MHz`** on `pix_clk` image pipeline (`27.027 MHz` target, `+97.7%` headroom); **`92.13 MHz`** on `disp_clk` (`40 MHz` target); **`98.73 MHz`** on `qspi_clk` (`50 MHz` target); **`198.06 MHz`** on `sensor_pclk` (`27 MHz` target)
 > - **DRC Errors**: **0 Errors** (only standard advisory warnings remain; Golden/Update `.bit` bitstreams and 64 MB MultiBoot SPIx4 `.mcs` image generated successfully)
 
 ---
@@ -24,26 +25,51 @@ This document summarizes the measured post-synthesis and post-route (Place & Rou
 | **THS — Total Hold Slack** | `-15.715 ns` (`55 / 28,200`) | **`0.000 ns`** (`0 / 27,928`) | **0 Failing** |
 | **WPWS — Worst Pulse Width Slack** | `0.000 ns` | **`0.000 ns`** | **MET** |
 | **TPWS — Total Pulse Width Slack** | `0.000 ns` (`0 / 10,998`) | **`0.000 ns`** (`0 / 10,845`) | **0 Failing** |
+| **Primary System Max Frequency ($F_{\max}$, `clk_pll_i`)** | `123.02 MHz` | **`107.02 MHz`** | **`+7.0%` over `100 MHz`** |
+| **Image Pipeline Max Frequency ($F_{\max}$, `pix_clk`)** | `67.07 MHz` | **`53.44 MHz`** | **`+97.7%` over `27.03 MHz`** |
 | **Check Timing Structural Checks** | `no_clock=0`, `loops=0`, `unconstrained_internal=0` | **`no_clock=0`, `loops=0`, `unconstrained_internal=0`** | **CLEAN** |
 
 > **Note**: The 55 negative hold slack paths observed post-synthesis (`WHS = -0.741 ns`) belong to pre-route internal MIG `oserdes` / `sys_clk_200m → clk_pll_i` paths prior to physical clock-tree balancing and hold fixing. After P&R (`place_design → route_design`), all paths converge **100% automatically to `WHS = +0.045 ns` / `0 Failing Endpoints`**.
 
 ### 1.2 Intra-Clock Timing Breakdown by Clock Domain (Post-Synth vs. Post-Route)
 
-| Clock Domain (Vivado Clock) | System Clock | Target Frequency (Period) | Post-Synth WNS | Post-Route WNS | Post-Route WHS | Post-Route WPWS | Endpoints | Estimated $F_{\max}$ |
+| Clock Domain (Vivado Clock) | System Clock | Target Frequency (Period) | Post-Synth WNS | Post-Route WNS | Post-Route WHS | Post-Route WPWS | Endpoints | Post-Route $F_{\max}$ |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `clk_pll_i` | `ui_clk` (MIG 4:1 UI & Core Reg/Arbiter) | `100.000 MHz` (`10.000 ns`) | `+1.871 ns` | **`+0.656 ns`** | `+0.046 ns` | `+2.850 ns` | `15,141` | `~107.0 MHz` |
-| `pix_unbuf` | `pix_clk` (NUC/BPR/3DNR/DDE/AGC Pipeline) | `27.027 MHz` (`37.000 ns`) | `+22.090 ns` | **`+18.286 ns`** | `+0.045 ns` | `+17.646 ns` | `5,526` | `~53.4 MHz` |
-| `disp_unbuf` | `disp_clk` (Display Timing Gen + OSD) | `40.000 MHz` (`25.000 ns`) | `+16.467 ns` | **`+14.146 ns`** | `+0.118 ns` | `+12.000 ns` | `258` | `~92.1 MHz` |
-| `qspi_unbuf` | `qspi_clk` (QSPI NOR Flash DMA/Proxy) | `50.000 MHz` (`20.000 ns`) | `+14.871 ns` | **`+9.871 ns`** | `+0.076 ns` | `+9.500 ns` | `913` | `~98.7 MHz` |
-| `mcu_sck` | `mcu_sck` (STM32 QSPI/SPI Slave) | `50.000 MHz` (`20.000 ns`*) | `+8.452 ns` | **`+6.874 ns`** | `+0.163 ns` | `+9.500 ns` | `373` | *(Half-cycle margin 6.87 ns)* |
-| `sensor_pclk` | `sensor_pclk` (CMOS Sensor RX Front-End) | `27.000 MHz` (`37.037 ns`) | `+32.543 ns` | **`+31.988 ns`** | `+0.118 ns` | `+18.018 ns` | `197` | `~198.1 MHz` |
-| `sys_clk_200m` | On-board `200 MHz` Differential Reference Clock | `200.000 MHz` (`5.000 ns`) | `+2.713 ns` | **`+2.864 ns`** | `+0.121 ns` | `+0.264 ns` | `126` | `~468.2 MHz` |
-| `mem_refclk` | MIG DDR3-800 PHY (`400 MHz`) | `400.000 MHz` (`2.500 ns`) | `+1.390 ns` | **`+1.403 ns`** | `+0.283 ns` | `+0.715 ns` | `2` | *(MIG PHY)* |
+| `clk_pll_i` | `ui_clk` (MIG 4:1 UI & Core Reg/Arbiter) | `100.000 MHz` (`10.000 ns`) | `+1.871 ns` | **`+0.656 ns`** | `+0.046 ns` | `+2.850 ns` | `15,141` | **`107.02 MHz`** |
+| `pix_unbuf` | `pix_clk` (NUC/BPR/3DNR/DDE/AGC Pipeline) | `27.027 MHz` (`37.000 ns`) | `+22.090 ns` | **`+18.286 ns`** | `+0.045 ns` | `+17.646 ns` | `5,526` | **`53.44 MHz`** |
+| `disp_unbuf` | `disp_clk` (Display Timing Gen + OSD) | `40.000 MHz` (`25.000 ns`) | `+16.467 ns` | **`+14.146 ns`** | `+0.118 ns` | `+12.000 ns` | `258` | **`92.13 MHz`** |
+| `qspi_unbuf` | `qspi_clk` (QSPI NOR Flash DMA/Proxy) | `50.000 MHz` (`20.000 ns`) | `+14.871 ns` | **`+9.871 ns`** | `+0.076 ns` | `+9.500 ns` | `913` | **`98.73 MHz`** |
+| `mcu_sck` | `mcu_sck` (STM32 QSPI/SPI Slave) | `50.000 MHz` (`20.000 ns`\*) | `+8.452 ns` | **`+6.874 ns`** | `+0.163 ns` | `+9.500 ns` | `373` | **`159.95 MHz`**\* |
+| `sensor_pclk` | `sensor_pclk` (CMOS Sensor RX Front-End) | `27.000 MHz` (`37.037 ns`) | `+32.543 ns` | **`+31.988 ns`** | `+0.118 ns` | `+18.018 ns` | `197` | **`198.06 MHz`** |
+| `sys_clk_200m` | On-board `200 MHz` Differential Reference Clock | `200.000 MHz` (`5.000 ns`) | `+2.713 ns` | **`+2.864 ns`** | `+0.121 ns` | `+0.264 ns` | `126` | **`468.16 MHz`†** |
+| `mem_refclk` | MIG DDR3-800 PHY (`400 MHz`) | `400.000 MHz` (`2.500 ns`) | `+1.390 ns` | **`+1.403 ns`** | `+0.283 ns` | `+0.715 ns` | `2` | **`911.58 MHz`‡** |
 
-*\*Note: The tightest setup path on `mcu_sck` is from rising-edge sampling to falling-edge output (half-cycle `10.000 ns` constraint), still retaining a comfortable `+6.874 ns` post-route margin.*
+*\*Note (`mcu_sck`): The tightest reported setup path is from rising-edge sampling to falling-edge output (half-cycle `10.000 ns` requirement), leaving `+6.874 ns` post-route slack (`T_half_min = 3.126 ns` → `159.95 MHz` half-cycle limit; any full-cycle path has slack `≥ +6.874 ns`, guaranteeing a conservative full-cycle lower bound of `≥ 76.18 MHz`).*  
+*†Note (`sys_clk_200m`): Setup-path timing supports `468.16 MHz`, while Artix-7 hardware primitives cap `XADC/DCLK` at `250.00 MHz` (`Min Period = 4.000 ns`) and fix `IDELAYCTRL/REFCLK` at `200 MHz ± 10 MHz`.*  
+*‡Note (`mem_refclk`): Setup-path timing supports `911.58 MHz` (`PHY_CONTROL/MEMREFCLK` min-period `1.475 ns` → `677.97 MHz`), while the Artix-7 XC7A50T `-2` MIG DDR3-800 PHY hard-caps operation at `400.00 MHz` (`800 MT/s`, `OUT_FIFO/RDCLK` `WPWS = 0.000 ns`).*
 
-### 1.3 Asynchronous Reset Recovery / Removal Checks (Post-Route `**async_default**`)
+### 1.3 Maximum Operating Frequency ($F_{\max}$) Summary
+
+Per-domain maximum frequency is computed from Vivado static timing setup slack (Slow Process Corner) as:
+
+$$F_{\max} = \frac{1}{T_{\text{target}} - \text{WNS}}$$
+
+(and for half-cycle paths on `mcu_sck`, $F_{\max,\text{half}} = \frac{1}{2 \cdot (T_{\text{target}}/2 - \text{WNS})}$).
+
+| Clock Domain | Target Frequency | Post-Synth $F_{\max}$ | Post-Route $F_{\max}$ (Setup) | Effective / Spec-Limited $F_{\max}$ | Headroom vs. Target | Limiting Factor |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **`clk_pll_i` (`ui_clk`)** | `100.00 MHz` | `123.02 MHz` | **`107.02 MHz`** | **`107.02 MHz`** *(MIG 4:1: `100 MHz`)* | **`+7.0%`** | `u_mig_arbiter` burst arbitration critical path (`9.281 ns`, 12 logic levels) |
+| **`pix_unbuf` (`pix_clk`)** | `27.03 MHz` | `67.07 MHz` | **`53.44 MHz`** | **`53.44 MHz`** | **`+97.7%`** | `u_bpr_3x3` sorting/median critical path (`18.535 ns`, 28 logic levels) |
+| **`disp_unbuf` (`disp_clk`)** | `40.00 MHz` | `117.19 MHz` | **`92.13 MHz`** | **`92.13 MHz`** | **`+130.3%`** | `u_osd_disp` BRAM-to-output blending path (`10.713 ns`, 12 logic levels) |
+| **`qspi_unbuf` (`qspi_clk`)** | `50.00 MHz` | `194.97 MHz` | **`98.73 MHz`** | **`98.73 MHz`** | **`+97.5%`** | `u_mig_arbiter/u_fifo_p5` → `u_qspi_flash` CE route (`9.800 ns`, 4 levels) |
+| **`mcu_sck`** | `50.00 MHz` | `323.00 MHz`\* | **`159.95 MHz`**\* | **`159.95 MHz`** *(full-cycle bound `≥ 76.18 MHz`)* | **`+219.9%`** *(≥ `+52.4%`)* | `u_mcu_slave` rise-to-fall half-cycle output path (`2.932 ns`, 1 level) |
+| **`sensor_pclk`** | `27.00 MHz` | `222.52 MHz` | **`198.06 MHz`** | **`198.06 MHz`** | **`+633.6%`** | `u_sensor_rx_fifo` elastic FIFO write enable path (`4.472 ns`, 3 levels) |
+| **`sys_clk_200m`** | `200.00 MHz` | `437.25 MHz` | **`468.16 MHz`** | **`200 MHz ± 10 MHz`** *(XADC cap `250.00 MHz`)* | **`+134.1%`** *(setup)* | Fixed `IDELAYCTRL/REFCLK` spec (`5.264 ns` max period) & `XADC/DCLK` (`4.000 ns` min) |
+| **`mem_refclk`** | `400.00 MHz` | `900.90 MHz` | **`911.58 MHz`** | **`400.00 MHz`** *(DDR3-800 `800 MT/s`)* | **`+127.9%`** *(setup)* | Artix-7 XC7A50T `-2` MIG DDR3-800 PHY ceiling (`OUT_FIFO/RDCLK` `WPWS = 0.000 ns`) |
+
+> **Key Takeaway**: All digital-core user clock domains achieve substantial post-route frequency headroom above target. The primary system/UI domain (`clk_pll_i`) reaches **`107.02 MHz`** (`+7.0%` over its `100 MHz` MIG 4:1 UI clock target), and the main `pix_clk` image-processing pipeline reaches **`53.44 MHz`** (`+97.7%` over its `27.027 MHz` target for `640×512 @ 60 Hz`), leaving nearly 2× throughput headroom for higher frame rates or resolutions.
+
+### 1.4 Asynchronous Reset Recovery / Removal Checks (Post-Route `**async_default**`)
 
 | Path Group | Clock Domain | Recovery WNS | Removal WHS | Endpoints | Status |
 | :--- | :--- | :---: | :---: | :---: | :---: |
@@ -53,7 +79,7 @@ This document summarizes the measured post-synthesis and post-route (Place & Rou
 | `**async_default**` | `qspi_unbuf` (`qspi_clk`) | `+12.968 ns` | `+0.577 ns` | `405` | **MET** |
 | `**async_default**` | `sensor_pclk` | `+31.659 ns` | `+0.592 ns` | `120` | **MET** |
 
-### 1.4 Critical Path Summary per User Clock Domain (Post-Route Worst Setup Paths)
+### 1.5 Critical Path Summary per User Clock Domain (Post-Route Worst Setup Paths)
 
 | Clock Domain | Worst Slack | Data Path Delay (Logic / Route) | Logic Levels | Critical Path Startpoint → Endpoint |
 | :--- | :---: | :---: | :---: | :--- |
