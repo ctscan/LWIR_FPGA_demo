@@ -550,6 +550,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Skip Stage 4 automatic Raw vs. Processed PNG visual comparison export",
     )
+    parser.add_argument(
+        "--include-1s",
+        action="store_true",
+        help="Also run 1-second continuous IR RAW sequence (60 frames @ 60 Hz, BPR=ON & BPR=OFF)",
+    )
     args = parser.parse_args(argv)
 
     if args.wave_format is None:
@@ -747,6 +752,27 @@ def main(argv: list[str] | None = None) -> None:
                 ],
                 title,
             )
+
+    if args.include_1s:
+        seq1s_base = [
+            "python3",
+            "scripts/run_demo_1s_testcase.py",
+            "--sim",
+            args.sim,
+            "--sensor",
+            "both",
+        ]
+        if not args.no_vis:
+            seq1s_base += ["--render-anim", "--colormap", "both"]
+        if args.dump_wave:
+            seq1s_base += ["--dump-wave", "--wave-format", args.wave_format]
+            if args.verdi_home:
+                seq1s_base += ["--verdi-home", args.verdi_home]
+        run_cmd(seq1s_base, f"5A. Demo 1-Second Continuous IR RAW Sequence (BPR=ON, {args.sim})")
+        run_cmd(
+            seq1s_base + ["--bpr-off", "--skip-gen"],
+            f"5B. Demo 1-Second Continuous IR RAW Sequence (BPR=OFF, {args.sim})",
+        )
 
     print("\n======================================================================")
     print(f"  ALL DEMO VERIFICATION STAGES PASSED ({args.sim}, Compiled lwir_fpga_core: 0 ERRORS, 0 LSB)!")
